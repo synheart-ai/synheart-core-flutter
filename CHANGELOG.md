@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — insights across a person's devices (core-runtime 0.49.0)
+- **`Synheart.spaceInsights(span:, utcOffsetMin:, lastDay:, experiments:, weights:, maxFacts:)`**
+  returns a typed `SpaceInsights`: ranked facts about a day, week, month or
+  right now, across the devices of the sync space, read from the local
+  timeline. Each `SpaceInsightFact` carries the runtime's `kind`, `member`,
+  `scope`, `band`, `z`, `direction`, `maturity`, `meaning`, `confidence`,
+  `salience`, `evidence` and `detail`; the runtime ships no words, so the
+  host words each fact itself. `shouldHedge` is true for a `beta` fact or a
+  usual on fewer than seven days. Runs off the UI isolate.
+- **`Synheart.spaceTimelineBackfill(docs:, replace:)`** folds HSI documents
+  the host kept into this device's timeline, so comparisons work from the
+  first day. At most 1000 documents per call; returns `{folded, skipped}`.
+- **`Synheart.spaceInsightsSupported`** says whether the loaded runtime has
+  both calls.
+- `spaceInsightsQuery(...)` builds the runtime query and throws
+  `ArgumentError` / `RangeError` for anything the runtime would refuse
+  (a `now` query with a last day or experiments, an offset outside ±840, more
+  than 16 experiments, a weight outside 0–2, `maxFacts` outside 1–50).
+
 ## [0.25.0] - 2026-11-27
 
 ### Added — HSI sharing across a sync space (core-runtime 0.47.0)
