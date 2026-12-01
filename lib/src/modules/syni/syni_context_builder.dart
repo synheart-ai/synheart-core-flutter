@@ -7,9 +7,11 @@ import '../../synheart.dart';
 /// Builds the `HsiContext` JSON payload that conditions Syni inference.
 ///
 /// This is the SDK's half of the Syni HSI contract: it gathers live HSI plus
-/// stored session history and projects them into the reduced shape the
-/// runtime's `HsiContext` expects (see syni-runtime `core/rust/src/prompt.rs`
-/// — `current` = `StateSnapshot`, `history` = `StateHistory`).
+/// stored session history into the shape the runtime's `HsiContext` expects
+/// (see syni-runtime `core/rust/src/prompt.rs`): `current` is the latest HSI
+/// payload exactly as core-runtime emitted it, and `history` is the
+/// `StateHistory` digest. syni-runtime 0.8.0 (C ABI 2.0) refuses the old
+/// `{focus, capacity, arousal}` snapshot in `current`.
 ///
 /// Layering: the SDK *gathers* state; the runtime's `PromptBuilder` *renders*
 /// it into conditioning text. Keep the JSON keys here in sync with the Rust
@@ -24,16 +26,21 @@ import '../../synheart.dart';
 /// fresh app with no sessions and no live HSI yields `null` (no context).
 class SyniContextBuilder {
   SyniContextBuilder({
+    Map<String, dynamic>? Function()? livePayload,
+    @Deprecated(
+      'Ignored: Syni needs the full HSI payload, which a parsed HSIState '
+      'cannot give back. Pass livePayload instead.',
+    )
     HSIState? Function()? liveState,
     Future<List<SessionRecord>> Function({SessionRange? range})? listSessions,
     Future<Map<String, dynamic>?> Function(String sessionId)? sessionSummary,
     Future<List<Map<String, dynamic>>> Function(String sessionId)? hsiWindows,
-  }) : _liveState = liveState ?? (() => Synheart.currentHSIState),
+  }) : _livePayload = livePayload ?? (() => Synheart.currentHSIPayload),
        _listSessions = listSessions ?? Synheart.listSessions,
        _sessionSummary = sessionSummary ?? Synheart.getSessionSummary,
        _hsiWindows = hsiWindows ?? ((id) => Synheart.getHSIWindows(id));
 
-  final HSIState? Function() _liveState;
+  final Map<String, dynamic>? Function() _livePayload;
   final Future<List<SessionRecord>> Function({SessionRange? range})
   _listSessions;
   final Future<Map<String, dynamic>?> Function(String sessionId)
@@ -84,8 +91,8 @@ class SyniContextBuilder {
 
     final ctx = <String, dynamic>{'surface': surface};
 
-    final snapshot = _snapshotFromHsi(_liveState());
-    if (snapshot != null) ctx['current'] = snapshot;
+    final current = _currentPayload(_livePayload());
+    if (current != null) ctx['current'] = current;
 
     final history = await _buildHistory();
     if (history != null) ctx['history'] = history;
@@ -186,28 +193,15 @@ class SyniContextBuilder {
   // Current snapshot
   // ---------------------------------------------------------------------------
 
-  /// Project a live [HSIState] into the runtime's `StateSnapshot` shape.
-  /// Returns `null` when no axes carry readings.
-  Map<String, dynamic>? _snapshotFromHsi(HSIState? state) {
-    if (state == null) return null;
-    final axes = state.hsi;
-    final snapshot = <String, dynamic>{};
-
-    void put(String key, HSIAxisValue? axis) {
-      if (axis == null) return;
-      snapshot[key] = {'value': axis.value, 'confidence': axis.confidence};
-    }
-
-    put('focus', axes.focus);
-    put('capacity', axes.capacity);
-    put('arousal', axes.arousal);
-
-    if (snapshot.isEmpty) return null;
-    snapshot['observed_at_utc'] = DateTime.fromMillisecondsSinceEpoch(
-      state.timestampMs,
-      isUtc: true,
-    ).toIso8601String();
-    return snapshot;
+  /// The latest HSI payload as `current`, or null when there is none or it
+  /// carries no axes. Sent as core-runtime emitted it: the runtime describes
+  /// every confident reading in it, and syni-runtime 0.8.0 refuses anything
+  /// else in this field.
+  static Map<String, dynamic>? _currentPayload(Map<String, dynamic>? payload) {
+    if (payload == null) return null;
+    final axes = payload['axes'];
+    if (axes is! Map || axes.isEmpty) return null;
+    return payload;
   }
 
   // ---------------------------------------------------------------------------

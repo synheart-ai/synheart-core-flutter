@@ -336,6 +336,28 @@ class Synheart {
     return _parseHsiCached(shared._hsvStream.value);
   }
 
+  static String? _cachedPayloadRaw;
+  static Map<String, dynamic>? _cachedPayload;
+
+  /// The latest HSI payload exactly as the runtime emitted it, decoded, or
+  /// null before the first window. This is what Syni's `hsi.current` takes.
+  /// Decoded once per window; treat the map as read-only.
+  static Map<String, dynamic>? get currentHSIPayload {
+    if (!shared._hsvStream.hasValue) return null;
+    final raw = shared._hsvStream.value;
+    if (identical(_cachedPayloadRaw, raw)) return _cachedPayload;
+    Map<String, dynamic>? decoded;
+    try {
+      final value = jsonDecode(raw);
+      if (value is Map<String, dynamic>) decoded = value;
+    } catch (_) {
+      decoded = null;
+    }
+    _cachedPayloadRaw = raw;
+    _cachedPayload = decoded;
+    return decoded;
+  }
+
   // --- Metrics API ---
 
   /// Record a single metric event for the current session.
@@ -3295,7 +3317,7 @@ class Synheart {
     return _syni ??= SyniModule(
       cloudConfig: _syniCloudConfig,
       serviceProvider: _resolveSyniService,
-      hsiSnapshot: () => Synheart.currentHSIState,
+      hsiPayload: () => Synheart.currentHSIPayload,
     );
   }
 
