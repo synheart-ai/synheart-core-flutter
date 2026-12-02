@@ -56,6 +56,7 @@ import 'core_runtime/runtime_compat.dart';
 import 'core_runtime/runtime_exception.dart';
 import 'core_runtime/ffi_bindings.dart' show SynheartCoreFFI;
 import 'core_runtime/platform_native_sdk_crypto_callbacks.dart';
+import 'sync/space_insights.dart';
 import 'sync/space_timeline.dart';
 import 'sync/sync_readiness.dart';
 import 'sync/sync_status.dart';
@@ -888,6 +889,75 @@ class Synheart {
     };
     final data = runtime.spaceTimeline(jsonEncode(query));
     return data == null ? null : SpaceTimeline.fromMap(data);
+  }
+
+  // ── Space insights (core-runtime 0.49.0) ─────────────────────────────
+
+  /// Whether the loaded runtime has [spaceInsights] and
+  /// [spaceTimelineBackfill] (core-runtime 0.49.0).
+  static bool get spaceInsightsSupported =>
+      _coreRuntime?.spaceInsightsAvailable ?? false;
+
+  /// Ranked facts about [span] across the devices of the sync space, read from
+  /// the local timeline: what stood out against the person's usual, streaks,
+  /// changes, devices that differ, links between members, experiments, and
+  /// for [SpaceInsightsSpan.now] each device's latest half-hour against its
+  /// usual for this time of day. No network and no model.
+  ///
+  /// [utcOffsetMin] is the person's offset now (defaults to this device's);
+  /// days are their local days. [lastDay] ends the period (today when null).
+  /// [experiments] and [weights] (0 to 2 per member, from the person's
+  /// feedback) come from the host, which keeps them. [maxFacts] is 1 to 50.
+  ///
+  /// Runs off the UI isolate. Null when the runtime bridge isn't ready or the
+  /// runtime predates insights. Throws [ArgumentError] or [RangeError] for a
+  /// query the runtime would refuse, and [SyncNativeException] for
+  /// `INVALID_ARGUMENT` or `STORAGE_UNAVAILABLE`.
+  static Future<SpaceInsights?> spaceInsights({
+    required SpaceInsightsSpan span,
+    int? utcOffsetMin,
+    DateTime? lastDay,
+    List<SpaceInsightExperiment> experiments = const [],
+    Map<String, double> weights = const {},
+    int? maxFacts,
+  }) async {
+    final query = spaceInsightsQuery(
+      span: span,
+      utcOffsetMin: utcOffsetMin ?? DateTime.now().timeZoneOffset.inMinutes,
+      lastDay: lastDay,
+      experiments: experiments,
+      weights: weights,
+      maxFacts: maxFacts,
+    );
+    final runtime = _coreRuntime;
+    if (runtime == null) return null;
+    final data = await runtime.spaceInsights(jsonEncode(query));
+    return data == null ? null : SpaceInsights.fromMap(data);
+  }
+
+  /// Folds HSI documents the host kept into this device's timeline, so
+  /// [spaceInsights] can compare with a usual from the first day instead of
+  /// waiting for new windows. Send this device's own documents only, as the
+  /// runtime emitted them, oldest first, at most 1000 per call. Set [replace]
+  /// on the first batch when the host's history holds every window the
+  /// runtime emitted; windows already held are skipped, so a repeat is safe.
+  ///
+  /// Runs off the UI isolate. Null when the runtime bridge isn't ready or the
+  /// runtime predates the call. Throws [RangeError] for more than 1000
+  /// documents and [SyncNativeException] on a runtime failure.
+  static Future<SpaceTimelineBackfillResult?> spaceTimelineBackfill({
+    required List<Map<String, dynamic>> docs,
+    bool replace = false,
+  }) async {
+    if (docs.length > 1000) {
+      throw RangeError.range(docs.length, 0, 1000, 'docs.length');
+    }
+    final runtime = _coreRuntime;
+    if (runtime == null) return null;
+    final data = await runtime.spaceTimelineBackfill(
+      jsonEncode({'docs': docs, if (replace) 'replace': true}),
+    );
+    return data == null ? null : SpaceTimelineBackfillResult.fromMap(data);
   }
 
   /// Unified native sync-readiness snapshot: prerequisite booleans plus a

@@ -68,6 +68,8 @@ enum _SyncFfiOperation {
   deleteSpace,
   clearLocalSpace,
   spaceSetSharing,
+  spaceInsights,
+  spaceTimelineBackfill,
 }
 
 const _syncFfiWorkerFailureKey = '_synheart_sync_ffi_worker_failure';
@@ -170,6 +172,18 @@ Map<String, dynamic>? _executeSyncFfiOperation({
       _SyncFfiOperation.spaceSetSharing =>
         ffi.spaceSetSharing?.call(handle, firstArg == '1' ? 1 : 0) ??
             nullptr.cast<Utf8>(),
+      _SyncFfiOperation.spaceInsights => _withWorkerCString(
+        firstArg,
+        (query) =>
+            ffi.spaceInsights?.call(handle, query.cast()) ??
+            nullptr.cast<Utf8>(),
+      ),
+      _SyncFfiOperation.spaceTimelineBackfill => _withWorkerCString(
+        firstArg,
+        (request) =>
+            ffi.spaceTimelineBackfill?.call(handle, request.cast()) ??
+            nullptr.cast<Utf8>(),
+      ),
     };
     if (output == nullptr) {
       SynheartLogger.log(
@@ -2505,6 +2519,39 @@ class CoreRuntimeBridge {
     if (fn == null || _disposed) return null;
     return _callSyncEnvelope(
       () => _withCString(queryJson, (q) => fn(_handle, q)),
+    );
+  }
+
+  /// Whether the loaded runtime has space insights and the timeline backfill
+  /// (core-runtime 0.49.0).
+  bool get spaceInsightsAvailable =>
+      _ffi.spaceInsights != null && _ffi.spaceTimelineBackfill != null;
+
+  /// Ranked facts about a period across the space's devices
+  /// (`synheart_core_space_insights`). [queryJson] is the runtime's insights
+  /// query. Runs on the sync worker: the call holds the runtime lock for tens
+  /// of milliseconds or more. Returns the envelope's `data`
+  /// (`{period, counted_days, facts}`), null when the runtime predates the
+  /// call; throws [SyncNativeException] (`INVALID_ARGUMENT`,
+  /// `STORAGE_UNAVAILABLE`).
+  Future<Map<String, dynamic>?> spaceInsights(String queryJson) {
+    if (_ffi.spaceInsights == null) return Future.value(null);
+    return _runBackgroundSyncEnvelope(
+      _SyncFfiOperation.spaceInsights,
+      firstArg: queryJson,
+    );
+  }
+
+  /// Folds HSI documents the host kept into this device's timeline
+  /// (`synheart_core_space_timeline_backfill`). [requestJson] is
+  /// `{docs, replace?}`, at most 1000 documents. Runs on the sync worker.
+  /// Returns `{folded, skipped}`, null when the runtime predates the call;
+  /// throws [SyncNativeException].
+  Future<Map<String, dynamic>?> spaceTimelineBackfill(String requestJson) {
+    if (_ffi.spaceTimelineBackfill == null) return Future.value(null);
+    return _runBackgroundSyncEnvelope(
+      _SyncFfiOperation.spaceTimelineBackfill,
+      firstArg: requestJson,
     );
   }
 

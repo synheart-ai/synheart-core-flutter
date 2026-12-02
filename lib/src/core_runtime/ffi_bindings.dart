@@ -1695,6 +1695,27 @@ class SynheartCoreFFI {
     ),
   );
 
+  /// `synheart_core_space_insights(handle, query_json)`: ranked facts about a
+  /// period across the space's devices, as a sync envelope (runtime 0.49.0).
+  /// Local only, but holds the runtime lock: call it off the UI isolate.
+  /// Optional: null on an older runtime.
+  late final spaceInsights = _optional(
+    'synheart_core_space_insights',
+    () => _lib.lookupFunction<_SyncPairingStatusC, _SyncPairingStatusDart>(
+      'synheart_core_space_insights',
+    ),
+  );
+
+  /// `synheart_core_space_timeline_backfill(handle, request_json)`: folds HSI
+  /// documents the host kept into this device's timeline (runtime 0.49.0).
+  /// Optional: null on an older runtime.
+  late final spaceTimelineBackfill = _optional(
+    'synheart_core_space_timeline_backfill',
+    () => _lib.lookupFunction<_SyncPairingStatusC, _SyncPairingStatusDart>(
+      'synheart_core_space_timeline_backfill',
+    ),
+  );
+
   /// `synheart_core_space_set_sharing(handle, enabled)`: turns HSI sharing
   /// with the other devices in the sync space on or off (C ABI 4.3).
   late final spaceSetSharing = _optional(
