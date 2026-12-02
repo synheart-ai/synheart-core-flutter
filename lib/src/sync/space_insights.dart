@@ -266,7 +266,13 @@ class SpaceInsights {
     required this.period,
     required this.countedDays,
     required this.facts,
+    this.data = const {},
   });
+
+  /// The envelope's `data` as the runtime returned it, for a consumer that
+  /// takes the answer untouched (syni-runtime's `state.period` and
+  /// `state.now`).
+  final Map<String, dynamic> data;
 
   final SpaceInsightsPeriod period;
 
@@ -290,6 +296,7 @@ class SpaceInsights {
           if (raw is Map)
             SpaceInsightFact.fromMap(Map<String, dynamic>.from(raw)),
       ],
+      data: data,
     );
   }
 }

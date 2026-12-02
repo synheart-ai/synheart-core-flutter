@@ -192,6 +192,16 @@ void main() {
       expect(insights.period.span, SpaceInsightsSpan.unknown);
       expect(insights.facts.single.kind, 'trend');
     });
+
+    test('keeps the answer as the runtime gave it', () {
+      final raw = {
+        'period': {'kind': 'day', 'days': 1, 'complete': true},
+        'counted_days': 1,
+        'facts': <Object>[],
+        'extra': {'kept': true},
+      };
+      expect(SpaceInsights.fromMap(raw).data, raw);
+    });
   });
 
   test('SpaceTimelineBackfillResult.fromMap', () {

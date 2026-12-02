@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `salience`, `evidence` and `detail`; the runtime ships no words, so the
   host words each fact itself. `shouldHedge` is true for a `beta` fact or a
   usual on fewer than seven days. Runs off the UI isolate.
+  `SpaceInsights.data` keeps the answer exactly as the runtime returned it,
+  for a consumer that takes it untouched, such as syni-runtime's state
+  answers.
 - **`Synheart.spaceTimelineBackfill(docs:, replace:)`** folds HSI documents
   the host kept into this device's timeline, so comparisons work from the
   first day. At most 1000 documents per call; returns `{folded, skipped}`.
