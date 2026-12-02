@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-02
+
 ### Added — insights across a person's devices (core-runtime 0.49.0)
 - **`Synheart.spaceInsights(span:, utcOffsetMin:, lastDay:, experiments:, weights:, maxFacts:)`**
   returns a typed `SpaceInsights`: ranked facts about a day, week, month or
@@ -28,6 +30,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `ArgumentError` / `RangeError` for anything the runtime would refuse
   (a `now` query with a last day or experiments, an offset outside ±840, more
   than 16 experiments, a weight outside 0–2, `maxFacts` outside 1–50).
+
+### Added
+- **`Synheart.currentHSIPayload`**: the latest HSI payload exactly as the
+  runtime emitted it, decoded once per window and cached, or null before the
+  first window.
+
+### Changed
+- **Syni gets the full HSI payload as `hsi.current`.** syni-runtime 0.8.0
+  refuses the old `{focus, capacity, arousal}` snapshot there.
+  `SyniContextBuilder(livePayload:)` and `SyniModule(hsiPayload:)` send
+  `currentHSIPayload`; a payload with no axes is left out.
+- **`syni` range widened to `>=0.3.2 <0.6.0`**, so an app can use syni 0.5.0
+  (state answers, syni-runtime 0.8.0) next to this package.
+
+### Deprecated
+- `SyniContextBuilder(liveState:)` and `SyniModule(hsiSnapshot:)` are
+  ignored: a parsed `HSIState` can't give back the full payload Syni needs.
+  Pass `livePayload` / `hsiPayload` instead.
 
 ## [0.25.0] - 2026-11-27
 

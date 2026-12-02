@@ -26,13 +26,15 @@ class SyniModule {
     SyniContextBuilder? contextBuilder,
     SyniServiceClient? service,
     SyniServiceClient? Function()? serviceProvider,
+    @Deprecated('Ignored: pass hsiPayload, the full HSI payload Syni needs.')
     HSIState? Function()? hsiSnapshot,
+    Map<String, dynamic>? Function()? hsiPayload,
   }) : assert(service == null || serviceProvider == null),
        _service = service,
        _serviceProvider = serviceProvider,
        _agent = syniAgent ?? agent.SyniAgent(cloudConfig: cloudConfig),
        _contextBuilder =
-           contextBuilder ?? SyniContextBuilder(liveState: hsiSnapshot);
+           contextBuilder ?? SyniContextBuilder(livePayload: hsiPayload);
 
   final agent.SyniAgent _agent;
   final SyniContextBuilder _contextBuilder;
