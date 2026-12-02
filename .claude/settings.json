@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "synheart": { "source": { "source": "github", "repo": "synheart-ai/synapse-plugin" } }
+  },
+  "enabledPlugins": { "synapse@synheart": true }
+}

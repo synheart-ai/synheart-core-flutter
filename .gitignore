@@ -61,8 +61,10 @@ native/
 # Runtime artifacts installed by `synheart install runtime` (example app).
 example/synheart/vendor/
 
-# Claude Code
-.claude/
+# Claude Code: personal files stay local; the shared settings.json is tracked
+# (it offers contributors the Synapse plugin).
+.claude/*
+!.claude/settings.json
 
 # Generated files (commented out - we publish these for pub.dev)
 # *.g.dart
