@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-03
+
 ### Added — typing inputs for the personal baselines
 - **`TypingSessionData`** gains `activeTypingSec`, `keysPerActiveMin`,
   `ikiMedianMs` and `holdMedianMs`, sent as `active_typing_sec`,
