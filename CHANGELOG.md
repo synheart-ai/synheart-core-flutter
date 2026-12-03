@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — typing inputs for the personal baselines
+- **`TypingSessionData`** gains `activeTypingSec`, `keysPerActiveMin`,
+  `ikiMedianMs` and `holdMedianMs`, sent as `active_typing_sec`,
+  `keys_per_active_min`, `iki_median_ms` and `hold_median_ms`. core-runtime
+  already reads these from a typing event; without them a mobile host's
+  `keyboard.press_per_active_min`, `keyboard.iki_median_ms` and
+  `keyboard.hold_median_ms` baselines never receive a window and stay empty.
+  Compute them as the engine does from raw keys: active time is the sum of
+  inter-key gaps each capped at 2 s; keys per active minute is
+  keys × 60 / active seconds; the IKI median is over gaps under 2 s, from 5
+  such gaps up; the hold median is over holds of 10 ms to 2 s, from 5 up.
+  All optional; unset fields are left out, as before.
+
 ## [0.26.0] - 2026-12-02
 
 ### Added — insights across a person's devices (core-runtime 0.49.0)

@@ -50,6 +50,41 @@ void main() {
         containsAll(['number_of_backspace', 'number_of_delete']),
       );
     });
+
+    test('emits the personal-baseline typing inputs under the engine keys', () {
+      // core-runtime reads these four by name for `keyboard.press_per_active_min`,
+      // `keyboard.iki_median_ms` and `keyboard.hold_median_ms`; a rename leaves
+      // those baselines empty with no error.
+      final json = const TypingSessionData(
+        activeTypingSec: 6.4,
+        keysPerActiveMin: 215.6,
+        ikiMedianMs: 182,
+        holdMedianMs: 95,
+      ).toJson();
+
+      expect(json, {
+        'active_typing_sec': 6.4,
+        'keys_per_active_min': 215.6,
+        'iki_median_ms': 182,
+        'hold_median_ms': 95,
+      });
+    });
+
+    test('leaves the baseline typing inputs out when unset', () {
+      final json = const TypingSessionData(typingTapCount: 3).toJson();
+
+      expect(
+        json.keys,
+        isNot(
+          anyOf(
+            contains('active_typing_sec'),
+            contains('keys_per_active_min'),
+            contains('iki_median_ms'),
+            contains('hold_median_ms'),
+          ),
+        ),
+      );
+    });
   });
 
   group('BehaviorEventInput kinds and keys', () {
