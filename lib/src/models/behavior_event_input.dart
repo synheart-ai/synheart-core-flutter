@@ -110,6 +110,25 @@ class TypingSessionData {
   final double? holdTimeMean;
   final double? latencyVariability;
 
+  /// Seconds of active typing in the window: the sum of the gaps between
+  /// consecutive keys, each capped at 2 s, so a pause counts as 2 s of typing
+  /// rather than as its whole length. With [keysPerActiveMin] it feeds the
+  /// personal baseline's `keyboard.press_per_active_min`.
+  final double? activeTypingSec;
+
+  /// Keys per minute of active typing: keys × 60 / [activeTypingSec]. Leave it
+  /// null when [activeTypingSec] is zero.
+  final double? keysPerActiveMin;
+
+  /// Median gap between consecutive keys, over gaps under 2 s, in ms. Send it
+  /// only from 5 such gaps up. Feeds `keyboard.iki_median_ms`.
+  final double? ikiMedianMs;
+
+  /// Median key hold time (key down to key up) over holds of 10 ms to 2 s, in
+  /// ms, from 5 holds up. Only for a host that sees key-up; feeds
+  /// `keyboard.hold_median_ms`.
+  final double? holdMedianMs;
+
   const TypingSessionData({
     this.durationSec,
     this.typingSpeedCpm,
@@ -136,6 +155,10 @@ class TypingSessionData {
     this.typingEfficiency,
     this.holdTimeMean,
     this.latencyVariability,
+    this.activeTypingSec,
+    this.keysPerActiveMin,
+    this.ikiMedianMs,
+    this.holdMedianMs,
   });
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -169,6 +192,10 @@ class TypingSessionData {
     if (typingEfficiency != null) 'typing_efficiency': typingEfficiency,
     if (holdTimeMean != null) 'hold_time_mean': holdTimeMean,
     if (latencyVariability != null) 'latency_variability': latencyVariability,
+    if (activeTypingSec != null) 'active_typing_sec': activeTypingSec,
+    if (keysPerActiveMin != null) 'keys_per_active_min': keysPerActiveMin,
+    if (ikiMedianMs != null) 'iki_median_ms': ikiMedianMs,
+    if (holdMedianMs != null) 'hold_median_ms': holdMedianMs,
   };
 }
 
