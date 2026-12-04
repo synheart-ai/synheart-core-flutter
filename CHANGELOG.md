@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.2] - 2026-12-04
+
+### Changed
+- Allows **syni 0.6** (`>=0.3.2 <0.7.0`), which adds pausing and resuming
+  the on-device model download.
+- Re-exports `SyniInstallPaused` and `SyniDownloadPaused`. A host that
+  switches over `SyniInstallState` with syni 0.6 needs a case for
+  `SyniInstallPaused`.
+
 ## [0.26.1] - 2026-12-03
 
 ### Added — typing inputs for the personal baselines
