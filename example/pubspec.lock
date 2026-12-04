@@ -658,7 +658,7 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.26.1"
+    version: "0.26.2"
   synheart_session:
     dependency: transitive
     description:
@@ -679,10 +679,10 @@ packages:
     dependency: transitive
     description:
       name: syni
-      sha256: "50dcf0f5ba4c54bd63c4efd6c69a28010aaeb495f35184ea2357505bbd7c55fb"
+      sha256: ca945a6ed1caa64e61c5ca8a7c8d9792106a1e3fad7a0f57c6d3f9c0b81c8e76
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.2"
+    version: "0.6.0"
   term_glyph:
     dependency: transitive
     description:

@@ -181,6 +181,7 @@ export 'package:syni/agent.dart'
         SyniInstalling,
         SyniInstalled,
         SyniInstallFailed,
+        SyniInstallPaused,
         SyniInstallStage,
         SyniChatResponse,
         SyniResponseKind,
@@ -188,6 +189,7 @@ export 'package:syni/agent.dart'
         SyniChatDelta,
         SyniChatFinal,
         SyniInstallException,
+        SyniDownloadPaused,
         // Hybrid local/cloud execution
         SyniExecutionMode,
         SyniCloudConfig,
