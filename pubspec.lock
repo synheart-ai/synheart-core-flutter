@@ -737,10 +737,10 @@ packages:
     dependency: "direct main"
     description:
       name: syni
-      sha256: "3d7d638ed1e24683c88236aca65dad37da9849e6a53e2c7ac21cff6b123b5178"
+      sha256: "ca945a6ed1caa64e61c5ca8a7c8d9792106a1e3fad7a0f57c6d3f9c0b81c8e76"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.1"
+    version: "0.6.0"
   term_glyph:
     dependency: transitive
     description:

@@ -36,7 +36,7 @@ dependencies:
 
   # Syni client — Flutter SDK for on-device LLM inference (pub.dev). 0.4 has
   # no Dart API change; its break is where the iOS runtime is read from.
-  syni: ">=0.3.2 <0.7.0"
+  syni: ^0.6.0
 
   # Core dependencies
   rxdart: ^0.28.0
