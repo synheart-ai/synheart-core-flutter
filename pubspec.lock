@@ -705,10 +705,10 @@ packages:
     dependency: "direct main"
     description:
       name: synheart_auth
-      sha256: c5f205708dc37336da46361aeb486be9eb60bbd5bac1f86dbc22a1fba4380221
+      sha256: f38e930c0b2a7bd25f2e141af5f3b2a3a7c78e42ffbdf0c37388c00e3b32482c
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.13"
+    version: "0.1.14"
   synheart_behavior:
     dependency: "direct main"
     description:
@@ -729,15 +729,15 @@ packages:
     dependency: "direct main"
     description:
       name: synheart_wear
-      sha256: "1356637927ca8f52e076e6deca496dcba0b270df258fc439f2104c1aa85b0029"
+      sha256: e42365a318c3e2d9fe73df1b96cf8c9867f85ab151ef4cf48485a945cab3da10
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.0"
+    version: "0.7.1"
   syni:
     dependency: "direct main"
     description:
       name: syni
-      sha256: "ca945a6ed1caa64e61c5ca8a7c8d9792106a1e3fad7a0f57c6d3f9c0b81c8e76"
+      sha256: ca945a6ed1caa64e61c5ca8a7c8d9792106a1e3fad7a0f57c6d3f9c0b81c8e76
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
