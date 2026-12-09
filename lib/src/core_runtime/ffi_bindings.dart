@@ -1850,6 +1850,16 @@ class SynheartCoreFFI {
     'synheart_core_flush_uploads',
   );
 
+  /// `synheart_core_drain_daily_snapshots(handle)`: every daily snapshot built
+  /// since the last call, oldest first, as a JSON array; null when there is
+  /// none (C ABI 4.6, runtime 0.51.0). Optional: null on an older runtime.
+  late final drainDailySnapshots = _optional(
+    'synheart_core_drain_daily_snapshots',
+    () => _lib.lookupFunction<_JsonReturnC, _JsonReturnDart>(
+      'synheart_core_drain_daily_snapshots',
+    ),
+  );
+
   // Subject identity. `getSubjectId` returns the canonical RFC-0008 subject
   // (heap char* — free via coreFreeString). `rebindSubjectId` atomically
   // re-points consent + the cloud connector to a new subject mid-session.

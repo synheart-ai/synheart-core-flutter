@@ -163,6 +163,13 @@ class ReadinessScoreInput {
   /// the baseline counts as immature.
   final double baselineMaturity;
 
+  /// The day this score is for: the local wake date as days since
+  /// 1970-01-01, the same value as the night's `wakeCalendarDate`. The
+  /// attach files the uploaded snapshot under it (runtime 0.50.0); null
+  /// means today. Pass it whenever the day isn't today, such as in a
+  /// backfill, or the score lands under the wrong day.
+  final int? wakeCalendarDate;
+
   const ReadinessScoreInput({
     required this.recoveryScore,
     required this.sleepScore,
@@ -170,6 +177,7 @@ class ReadinessScoreInput {
     this.recoveryColdStart = false,
     this.sleepColdStart = false,
     this.baselineMaturity = 0,
+    this.wakeCalendarDate,
   });
 
   Map<String, Object?> toJson() => {
@@ -181,6 +189,7 @@ class ReadinessScoreInput {
     'baseline_maturity': baselineMaturity.isFinite
         ? baselineMaturity.clamp(0.0, 1.0)
         : 0.0,
+    'wake_calendar_date': ?wakeCalendarDate,
   };
 
   String toJsonString() => jsonEncode(toJson());

@@ -50,8 +50,15 @@ void main() {
       expect(r.abi, '4.2');
     });
     test('a newer minor than required is compatible', () {
-      final r = RuntimeCompat.check({'core_runtime': '0.45.0', 'abi': '4.3'});
+      final r = RuntimeCompat.check({'core_runtime': '0.50.0', 'abi': '4.5'});
       expect(r.isAcceptable, isTrue);
+    });
+    test('0.49 is refused although it reports the same ABI as 0.50', () {
+      // From 0.50 each day's score is its own snapshot and the upload queue
+      // is kept per app; the ABI (4.5) does not tell the two apart.
+      final r = RuntimeCompat.check({'core_runtime': '0.49.3', 'abi': '4.5'});
+      expect(r.status, RuntimeCompatStatus.tooOld);
+      expect(r.isAcceptable, isFalse);
     });
     test(
       'ABI 4.0 and 4.1 are refused: the daily score inputs changed in 4.2',

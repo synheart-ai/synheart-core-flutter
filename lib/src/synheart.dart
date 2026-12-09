@@ -4039,10 +4039,6 @@ class Synheart {
     // [HsiDeliveryDeduper].
     if (!_hsiDeduper.shouldDeliver(hsiJson)) return;
 
-    // Before the consent gate: the runtime counts a daily score as carried
-    // once a frame holds it, whether or not Dart forwards the frame.
-    Baselines.noteHsiFrame(hsiJson);
-
     // Any collection consent, not biosignals alone: see [hsiDeliveryAllowed].
     if (!hsiDeliveryAllowed(
       effective: _coreRuntime?.consentEffectiveState(),
@@ -5413,12 +5409,51 @@ class Synheart {
     return _coreRuntime?.computeSleepScore(input);
   }
 
-  /// Attach a batch [SleepScoreResult] so it rides the next emitted
-  /// HSI window as the `sleep_score` axis and feeds the Path-B
-  /// 7-night median. Returns 0 on success, non-zero on failure.
+  /// Attach a batch [SleepScoreResult] for its night. It feeds the Path-B
+  /// 7-night median (each night counted once) and is queued for upload at
+  /// once as a daily snapshot under its `wakeCalendarDate`; no session or
+  /// live frame is needed. Emitted frames no longer carry `sleep_score`, so
+  /// keep the score from [computeSleepScore] (or [drainDailySnapshots]) to
+  /// show it. Attaching the same night again replaces the queued score until
+  /// it is sent; once sent, the night is not sent again.
+  ///
+  /// After a background attach, call `Synheart.ingestion.flushIfEligible()`
+  /// ([SynheartIngestion.flushIfEligible]) so the snapshot leaves before the
+  /// process ends.
+  ///
+  /// Returns 0 on success; -1 when the SDK is not initialized or the runtime
+  /// could build no pipeline (`INVALID_STATE`); -2 when the result is not a
+  /// sleep result the runtime accepts.
   static int attachSleepScore(SleepScoreResult result) {
     return _coreRuntime?.attachSleepScore(result) ?? -1;
   }
+
+  /// Whether the runtime can hand over its daily snapshots
+  /// ([drainDailySnapshots], runtime 0.51.0 and later).
+  static bool get drainDailySnapshotsAvailable =>
+      _coreRuntime?.drainDailySnapshotsAvailable ?? false;
+
+  /// Every daily snapshot built since the last call, oldest first.
+  ///
+  /// Each sleep, recovery and readiness attach, and each closed day's strain,
+  /// builds an HSI snapshot carrying that one score under a `daily` window
+  /// spanning its local day (`meta.snapshot_type` `DAILY`). No frame, state
+  /// stream, local timeline or space share carries it: this is how a host
+  /// keeps daily scores in its own history. They are the same documents the
+  /// upload queue receives, whether or not upload is set up or `cloudUpload`
+  /// granted.
+  ///
+  /// A snapshot's `meta.ids.hsi_id` is fixed by the person, the score and the
+  /// day, so store them by that id: attaching a day again yields the same id,
+  /// which replaces the earlier copy. Drain after each attach, or once after a
+  /// backfill. The runtime holds at most 512 in memory (the oldest dropped
+  /// past that); a local data wipe, a subject change or a logout discards
+  /// undrained ones.
+  ///
+  /// Empty when there is none, the SDK is not initialized, or the runtime
+  /// predates the call (see [drainDailySnapshotsAvailable]).
+  static List<Map<String, dynamic>> drainDailySnapshots() =>
+      _coreRuntime?.drainDailySnapshots() ?? const [];
 
   // ── Recovery Score ────────────────────────────────────────────────
 
@@ -5514,10 +5549,14 @@ class Synheart {
   // ── Uploading daily scores ────────────────────────────────────────
   //
   // The compute calls above are stateless: the score stays on the device.
-  // A daily score reaches the cloud only by riding an emitted HSI window as
-  // a reading on `axes.physiological`, and these queue it to do that. The
-  // runtime keeps one pending score per kind, so a later attach replaces an
-  // earlier one, and the next emitted window carries it.
+  // The attach calls queue it for upload at once as a daily snapshot of its
+  // own, under a `daily` window spanning its local day (runtime 0.50.0). No
+  // session or emitted window is needed, and frames no longer carry these
+  // scores. Each day is its own snapshot: attaching a day again replaces its
+  // queued score until it is sent, and a sent day is not sent again. After a
+  // background attach, flush (`Synheart.ingestion.flushIfEligible()`). Keep
+  // the returned result, or drain the snapshots ([drainDailySnapshots]), to
+  // show the score.
 
   /// Whether the runtime can queue a Recovery Score for upload
   /// ([attachRecoveryScore]). False on a runtime built without the
@@ -5530,9 +5569,9 @@ class Synheart {
   static bool get attachReadinessScoreAvailable =>
       _coreRuntime?.attachReadinessScoreJsonAvailable ?? false;
 
-  /// Compute today's Recovery Score and queue it to ride the next emitted
-  /// HSI window, which is how it reaches the cloud. Returns the same result
-  /// [computeRecoveryScore] would.
+  /// Compute the Recovery Score for the night in [input]
+  /// (`wakeCalendarDate`) and queue it for upload as that day's daily
+  /// snapshot. Returns the same result [computeRecoveryScore] would.
   ///
   /// Null when the runtime isn't ready or can't queue it (see
   /// [attachRecoveryScoreAvailable]), or when the night has no overnight
@@ -5548,10 +5587,11 @@ class Synheart {
     }
   }
 
-  /// Compute today's Readiness Score and queue it to ride the next emitted
-  /// HSI window. Returns the same result [computeReadinessScore] would, or
-  /// null when the runtime isn't ready or can't queue it (see
-  /// [attachReadinessScoreAvailable]).
+  /// Compute the Readiness Score for the day in [input]
+  /// ([ReadinessScoreInput.wakeCalendarDate], today when absent) and queue it
+  /// for upload as that day's daily snapshot. Returns the same result
+  /// [computeReadinessScore] would, or null when the runtime isn't ready or
+  /// can't queue it (see [attachReadinessScoreAvailable]).
   static ReadinessScoreResult? attachReadinessScore(ReadinessScoreInput input) {
     final raw = _coreRuntime?.attachReadinessScoreJson(input.toJsonString());
     if (raw == null || raw.isEmpty || raw == 'null') return null;

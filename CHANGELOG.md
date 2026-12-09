@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-08
+
+Requires core-runtime 0.50.0 or later; written against 0.51.0. Install it with
+`synheart install runtime --version 0.51.0`.
+
+### Changed — each day's score is uploaded as its own snapshot (**BREAKING**)
+- The sleep, recovery and readiness attaches now queue their score for upload
+  at once, as a daily snapshot under its local day. No session or emitted frame
+  is needed: after a background attach, call
+  `Synheart.ingestion.flushIfEligible()` so it leaves before the process ends.
+  Each night of a backfill lands under its own day.
+- **BREAKING:** emitted frames no longer carry `sleep_score`, `recovery`,
+  `readiness` or a closed day's `strain`, so `HSIState.axes.sleep` is null on
+  this runtime. Read the scores from the attach or compute result, or from
+  `Synheart.drainDailySnapshots()`.
+- `Baselines` attaches every night it ingests, including the nights a relaunch
+  pulls again: the runtime counts a night once in the 7-night median, replaces
+  a queued day's score, and never sends a sent day again. The daily upload
+  ledger that held nights back is gone; the `daily_upload_ledger` key in a
+  saved `exportRecoveryStateJson` blob is ignored.
+- `ReadinessScoreInput.wakeCalendarDate` names the day a Readiness Score is
+  for; `Baselines` passes the night's date. Without it the runtime files the
+  score under today.
+- `attachSleepScore` documents its return codes: `-1` when the SDK is not
+  initialized or no pipeline could be built, `-2` for a result the runtime
+  does not accept.
+- The runtime minimum is 0.50.0 (it was 0.45.0). From 0.50 the upload queue
+  and consent token are kept per `app_id`, so an app that moves a person to
+  another project, for example one in another region, never sends one
+  project's queue with the other's credentials. 0.49 reports the same ABI,
+  so the version decides.
+
+### Added
+- `Synheart.drainDailySnapshots()` returns every daily snapshot built since
+  the last call, oldest first, for hosts that keep daily scores in their own
+  history (runtime 0.51.0; `drainDailySnapshotsAvailable` says whether the
+  runtime has it). Store them by `meta.ids.hsi_id`: a day attached again keeps
+  its id.
+
+### Fixed
+- `wake_calendar_date` is now the night's local wake date as days since
+  1970-01-01. It was the UTC day plus 11 (an old 2025 anchor offset), so each
+  night's sleep, recovery and readiness went to the runtime dated 11 days
+  ahead.
+- Overnight physiology and strain are keyed by the same local date, so they
+  stay matched to their night in every time zone.
+- `Baselines`' local 7-night ring keeps one entry per night, in day order,
+  whatever order nights arrive in. It saves each entry's day
+  (`recent_sleep_score_ring_days`) so a relaunch replaces a night instead of
+  counting it twice.
+- `Baselines.reset()` (and so a local data wipe) also drops the saved ring.
+  The snapshot it emits used to load the wiped nights straight back.
+
 ## [0.26.2] - 2026-12-04
 
 ### Changed

@@ -15,13 +15,17 @@ class RuntimeCompat {
   /// release every install hint recommends. Bump it when the bindings adopt a
   /// new symbol or a moved shape, or once they are verified on a newer
   /// release.
-  static const String writtenAgainst = '0.47.0';
+  static const String writtenAgainst = '0.51.0';
 
   /// Oldest runtime the bindings are known to load and behave on. Below this
   /// the SDK refuses to initialise rather than run with entrypoints that no
-  /// longer mean what the code assumes. `0.45.0` is the first release on C
-  /// ABI 4.2, which these bindings require.
-  static const String minimum = '0.45.0';
+  /// longer mean what the code assumes. `0.50.0` because from it each day's
+  /// score leaves as its own snapshot ([Baselines] attaches every night and
+  /// relies on the runtime to send each day once), and the upload queue and
+  /// consent token are kept per `app_id`, so an app that moves a person to
+  /// another project never sends one project's queue with the other's
+  /// credentials. 0.49 reports the same ABI (4.5), so the version decides.
+  static const String minimum = '0.50.0';
 
   /// The C ABI this SDK requires, as `MAJOR.MINOR`. The runtime bumps MAJOR on
   /// any removal, rename or signature change and MINOR on additions only, so a
