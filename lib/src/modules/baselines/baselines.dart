@@ -11,7 +11,6 @@ import '../../models/sleep_questionnaire.dart';
 import '../../models/sleep_score.dart';
 import '../../resilience/synheart_resilience.dart' show HrvSample, SleepWindow;
 import '../../models/daily_metric.dart';
-import 'daily_score_ledger.dart';
 import '../../synheart.dart';
 import 'baselines_snapshot.dart';
 
@@ -133,12 +132,6 @@ class Baselines {
   /// because synheart's value is consistent constants across users.
   static final Map<int, SleepPath> _attachedPaths = <int, SleepPath>{};
 
-  /// What was last queued for upload per daily score kind, and whether a
-  /// frame carried it. Persisted in [exportRecoveryStateJson], so a relaunch
-  /// that re-pulls a month of nights does not attach them all again. See
-  /// [DailyScoreLedger].
-  static final DailyScoreLedger _ledger = DailyScoreLedger();
-
   /// Per-vendor score history keyed by `wake_calendar_date`. Every
   /// call to [ingestVendorSleep] that produces a non-null result
   /// records into this map, even when the dedupe gate skips the
@@ -238,6 +231,10 @@ class Baselines {
   /// state even though the latest scores were restored.
   static List<int>? _persistedRecentRing;
 
+  /// The wake day of each entry in [_persistedRecentRing], parallel to it.
+  /// Null for a snapshot saved before 0.27.0, which kept no days.
+  static List<int>? _persistedRecentRingDays;
+
   /// True between a [reset] call and the next manual (force) pull.
   /// Auto-pull paths consult this and skip — otherwise on iOS the
   /// orchestrator would silently re-ingest the same Apple Health
@@ -322,6 +319,11 @@ class Baselines {
   @visibleForTesting
   static bool get debugPendingDerivedSettle => _pendingDerivedSettle;
 
+  /// Test-only entry to the local 7-night ring ([_appendToRing]).
+  @visibleForTesting
+  static void debugRecordRingNight(int score, int wakeDay) =>
+      _appendToRing(score, wakeDay);
+
   /// Test-only reset for batch state. Use in `tearDown` to keep tests
   /// isolated from one another.
   @visibleForTesting
@@ -356,12 +358,6 @@ class Baselines {
     );
     _settleDerivedScores(raw, overnight);
   }
-
-  /// Days-since-epoch anchor used by the engine's `wake_calendar_date`
-  /// field. Keeps the absolute value in an i32-safe range regardless
-  /// of what year the device clock reports.
-  static final int _wakeDayAnchor =
-      DateTime.utc(2025, 1, 1).millisecondsSinceEpoch ~/ 86400000;
 
   /// Broadcast stream of baseline snapshots; emits after every
   /// successful [ingestVendorSleep] call.
@@ -452,8 +448,9 @@ class Baselines {
     for (var i = 0; i < n; i++) {
       final rmssd = _recentOvernight[i].hrvRmssdMs;
       if (rmssd == null) continue;
-      // wake_calendar_date is days since 1970-01-01 (UTC). Convert to
-      // a midnight-UTC instant. Resilience filters by distinct day so
+      // wake_calendar_date is the local date as days since 1970-01-01.
+      // Convert to that date's midnight-UTC instant. Resilience filters
+      // by distinct day so
       // the absolute instant within the day doesn't matter.
       final tsMs = _recentNights[i].wakeCalendarDate * 86_400_000;
       out.add(HrvSample(tsMs: tsMs, rmssdMs: rmssd));
@@ -495,24 +492,59 @@ class Baselines {
           ..addAll(_persistedRecentRing!);
         _localRingDays
           ..clear()
-          ..addAll(List<int>.filled(_localRing.length, -1));
+          ..addAll(_ringDaysFor(_localRing.length));
       }
       _ringHydrated = true;
     }
     return List<int>.unmodifiable(_localRing);
   }
 
+  /// The persisted ring's wake days, or `-1` (unknown) for each entry when
+  /// the snapshot kept none or they don't line up.
+  static List<int> _ringDaysFor(int length) {
+    final days = _persistedRecentRingDays;
+    if (days != null && days.length == length) return List<int>.of(days);
+    return List<int>.filled(length, -1);
+  }
+
+  /// Record [score] for [wakeDay] in the local mirror of the engine's
+  /// 7-night ring: the 7 latest nights, oldest first, one entry per night.
+  ///
+  /// A night already in the ring has its score replaced. The runtime counts
+  /// a night once however often it is attached (0.50.0), and a relaunch
+  /// attaches the nights it re-pulls again, so the mirror must not count
+  /// them twice either. Entries hydrated without a day (`-1`, a snapshot
+  /// saved before 0.27.0) sort first and are the first to go.
   static void _appendToRing(int score, int wakeDay) {
-    // Mirror the engine's 7-deep FIFO ring so the displayed list
-    // stays bounded.
-    _localRing.add(score);
-    _localRingDays.add(wakeDay);
-    while (_localRing.length > 7) {
-      _localRing.removeAt(0);
-      if (_localRingDays.isNotEmpty) {
-        _localRingDays.removeAt(0);
-      }
+    final at = _localRingDays.indexOf(wakeDay);
+    if (at >= 0 && at < _localRing.length) {
+      _localRing[at] = score;
+      return;
     }
+    // (day, order, score). Sorting by day, then by position, keeps untagged
+    // entries in their order ahead of the tagged ones.
+    final entries =
+        <(int, int, int)>[
+          for (var i = 0; i < _localRing.length; i++)
+            (
+              i < _localRingDays.length ? _localRingDays[i] : -1,
+              i,
+              _localRing[i],
+            ),
+          (wakeDay, _localRing.length, score),
+        ]..sort((a, b) {
+          final byDay = a.$1.compareTo(b.$1);
+          return byDay != 0 ? byDay : a.$2.compareTo(b.$2);
+        });
+    final kept = entries.length > 7
+        ? entries.sublist(entries.length - 7)
+        : entries;
+    _localRing
+      ..clear()
+      ..addAll(kept.map((e) => e.$3));
+    _localRingDays
+      ..clear()
+      ..addAll(kept.map((e) => e.$1));
   }
 
   /// Replaces the ring entry for [wakeDay] with [newScore]. No-op when
@@ -729,24 +761,18 @@ class Baselines {
           // a string = "attached" or "refreshed" reason for the log.
           String? attachOutcome;
           if (claimer == null) {
-            final (rc, queued) = _queueSleepScore(wakeDay, result);
+            final rc = _queueSleepScore(wakeDay, result);
             if (rc != 0) {
               SynheartLogger.stream('Baselines: attachSleepScore rc=$rc');
             } else {
-              // Not queued: a night an earlier launch already sent. Rebuild
-              // everything local, but leave the engine ring and the mirror
-              // alone; both were restored from the snapshot with it.
-              attachOutcome = queued ? 'attached' : 'restored';
+              attachOutcome = 'attached';
               _attachedKeys[wakeDay] = provider;
               _attachedPaths[wakeDay] = result.path;
               if (!_ringHydrated) {
                 _readRecentRing();
               }
-              if (queued && result.score != null) {
-                _appendToRing(
-                  result.score!,
-                  _absDayFromWakeCalendar(v.raw.wakeCalendarDate),
-                );
+              if (result.score != null) {
+                _appendToRing(result.score!, v.raw.wakeCalendarDate);
               }
               _recentNights.add(v.raw);
               // Capture overnight physiology, preferring any
@@ -755,7 +781,7 @@ class Baselines {
               // Apple Health sleep ingest), then falling back to
               // whatever the current sleep payload itself carries.
               final extracted = _extractOvernightPhysiology(provider, payload);
-              final dayKey = _absDayFromWakeCalendar(v.raw.wakeCalendarDate);
+              final dayKey = v.raw.wakeCalendarDate;
               final crossProvider = _overnightByDay[dayKey];
               final tonightOvernight = OvernightPhysiology(
                 hrvRmssdMs: extracted.hrvRmssdMs ?? crossProvider?.hrvRmssdMs,
@@ -815,14 +841,13 @@ class Baselines {
             // Same-source refresh — overwrite the attached score
             // without touching prior bookkeeping. Logged so a
             // corrected score landing is visible in telemetry.
-            final (rc, queued) = _queueSleepScore(wakeDay, result);
+            final rc = _queueSleepScore(wakeDay, result);
             if (rc != 0) {
               SynheartLogger.stream(
                 'Baselines: same-source refresh attachSleepScore rc=$rc',
               );
             } else {
-              // An unchanged replay is silent: nothing new reached the engine.
-              if (queued) attachOutcome = 'refreshed';
+              attachOutcome = 'refreshed';
               // Same provider may have changed paths (e.g. WHOOP
               // upgrades from vendor-only at session-end to
               // aggregated 24h later when sleep-staging settles).
@@ -835,7 +860,7 @@ class Baselines {
               // runtime SRM doesn't keep stale baselines from the
               // initial attach.
               final extracted = _extractOvernightPhysiology(provider, payload);
-              final dayKey = _absDayFromWakeCalendar(v.raw.wakeCalendarDate);
+              final dayKey = v.raw.wakeCalendarDate;
               _pushDailyToRuntimeSrm(
                 provider: provider,
                 wakeDayIndex: dayKey,
@@ -857,7 +882,7 @@ class Baselines {
             final newRank = _variantRank(result.path, provider);
             final claimerRank = _variantRank(claimerPath, claimer);
             if (newRank < claimerRank) {
-              final (rc, _) = _queueSleepScore(wakeDay, result);
+              final rc = _queueSleepScore(wakeDay, result);
               if (rc != 0) {
                 SynheartLogger.stream(
                   'Baselines: priority-evict attachSleepScore rc=$rc',
@@ -899,10 +924,7 @@ class Baselines {
                 // score, not the demoted one. The ring's length
                 // doesn't change — eviction is a swap, not an append.
                 if (result.score != null) {
-                  _replaceRingForDay(
-                    _absDayFromWakeCalendar(v.raw.wakeCalendarDate),
-                    result.score!,
-                  );
+                  _replaceRingForDay(v.raw.wakeCalendarDate, result.score!);
                 }
 
                 // Replace the priors entry for this night so future
@@ -926,7 +948,7 @@ class Baselines {
                   provider,
                   payload,
                 );
-                final dayKey = _absDayFromWakeCalendar(v.raw.wakeCalendarDate);
+                final dayKey = v.raw.wakeCalendarDate;
                 final crossProvider = _overnightByDay[dayKey];
                 final tonightOvernight = OvernightPhysiology(
                   hrvRmssdMs: extracted.hrvRmssdMs ?? crossProvider?.hrvRmssdMs,
@@ -1076,9 +1098,12 @@ class Baselines {
     _lastVariantId = null;
     _attachedKeys.clear();
     _attachedPaths.clear();
-    _ledger.clear();
     _localRing.clear();
     _localRingDays.clear();
+    // The persisted copy too: the snapshot emitted below reads the ring, and
+    // would otherwise hydrate it straight back from the wiped nights.
+    _persistedRecentRing = null;
+    _persistedRecentRingDays = null;
     _recentNights.clear();
     _recentOvernight.clear();
     _recentRecoveryScores.clear();
@@ -1298,10 +1323,10 @@ class Baselines {
     return null;
   }
 
-  static int _calendarDayFromMs(int ms) {
-    final day = ms ~/ 86400000;
-    return day - _wakeDayAnchor + 20100;
-  }
+  /// The night's `wake_calendar_date`: the device's local date at [ms], as
+  /// days since 1970-01-01.
+  static int _calendarDayFromMs(int ms) =>
+      localEpochDay(DateTime.fromMillisecondsSinceEpoch(ms));
 
   static int _extractTimestampMs(Map<String, dynamic> payload) {
     final ts = payload['timestamp'];
@@ -1463,24 +1488,17 @@ class Baselines {
     return mid.hour + mid.minute / 60.0 + mid.second / 3600.0;
   }
 
-  /// Attach [result] for [wakeDay] so it rides the next emitted HSI, unless
-  /// the ledger says that would resend or regress it. Returns the attach
-  /// status (`0` also when skipped) and whether it was queued.
-  static (int, bool) _queueSleepScore(int wakeDay, SleepScoreResult result) {
-    if (!_ledger.shouldQueue(DailyScoreKind.sleep, wakeDay, result.score)) {
-      return (0, false);
-    }
-    final rc = Synheart.attachSleepScore(result);
-    if (rc == 0) {
-      _ledger.noteQueued(DailyScoreKind.sleep, wakeDay, result.score);
-    }
-    return (rc, true);
-  }
+  /// Attach [result] for [wakeDay]: it feeds the engine's 7-night median and
+  /// is queued for upload as that day's snapshot. Every night is attached,
+  /// including ones re-pulled after a relaunch: the runtime counts a night
+  /// once, replaces a queued day's score and never sends a day twice
+  /// (0.50.0). Returns the attach status.
+  static int _queueSleepScore(int wakeDay, SleepScoreResult result) =>
+      Synheart.attachSleepScore(result);
 
-  /// Compute the Recovery Score for the night ending on [day], and queue it
-  /// for upload when the ledger allows. Computing first is what lets the
-  /// ledger compare scores; the attach computes again from the same input,
-  /// because the runtime cannot take a result back.
+  /// Compute the Recovery Score for the night ending on [day] and queue it
+  /// for upload as that day's snapshot. Computing first keeps the result
+  /// when the runtime can't queue it.
   static RecoveryScoreResult? _scoreRecovery(
     int day,
     RecoveryScoreInput input,
@@ -1489,14 +1507,7 @@ class Baselines {
     if (result == null) return null;
     if (!Synheart.attachRecoveryScoreAvailable) {
       _logUpload('recovery', day, 'unsupported by this runtime');
-    } else if (!_ledger.shouldQueue(
-      DailyScoreKind.recovery,
-      day,
-      result.score,
-    )) {
-      _logUpload('recovery', day, 'already queued or sent');
     } else if (Synheart.attachRecoveryScore(input) != null) {
-      _ledger.noteQueued(DailyScoreKind.recovery, day, result.score);
       _logUpload('recovery', day, 'queued');
     } else {
       _logUpload('recovery', day, 'attach failed');
@@ -1513,14 +1524,7 @@ class Baselines {
     if (result == null) return null;
     if (!Synheart.attachReadinessScoreAvailable) {
       _logUpload('readiness', day, 'unsupported by this runtime');
-    } else if (!_ledger.shouldQueue(
-      DailyScoreKind.readiness,
-      day,
-      result.score,
-    )) {
-      _logUpload('readiness', day, 'already queued or sent');
     } else if (Synheart.attachReadinessScore(input) != null) {
-      _ledger.noteQueued(DailyScoreKind.readiness, day, result.score);
       _logUpload('readiness', day, 'queued');
     } else {
       _logUpload('readiness', day, 'attach failed');
@@ -1530,14 +1534,6 @@ class Baselines {
 
   static void _logUpload(String kind, int day, String outcome) =>
       SynheartLogger.stream('Baselines: $kind upload day=$day: $outcome');
-
-  /// Called with every emitted HSI frame, so the ledger knows which queued
-  /// scores a frame has carried. A delivery is announced on [updates] like
-  /// any other change, so a host persisting [exportRecoveryStateJson] from
-  /// there records it; unrecorded, the next launch would send it again.
-  static void noteHsiFrame(String hsiJson) {
-    if (_ledger.noteFrame(hsiJson) && !_ctrl.isClosed) _ctrl.add(snapshot);
-  }
 
   /// Recompute and attach the *derived* daily scores — Recovery and
   /// Readiness — for [tonightRaw]. Called from [ingestVendorSleep]
@@ -1690,9 +1686,7 @@ class Baselines {
     );
     var tonightUpdated = false;
     for (var i = 0; i < _recentNights.length; i++) {
-      final nightDay = _absDayFromWakeCalendar(
-        _recentNights[i].wakeCalendarDate,
-      );
+      final nightDay = _recentNights[i].wakeCalendarDate;
       if (nightDay != day) continue;
       if (i < _recentOvernight.length) {
         _recentOvernight[i] = _overnightByDay[day]!;
@@ -1749,9 +1743,23 @@ class Baselines {
     return _latestReadinessScore;
   }
 
-  /// Day-key compatible with [_calendarDayFromMs] / [Synheart.epochDayFor]:
-  /// UTC days since epoch.
-  static int _epochDay(DateTime t) => t.millisecondsSinceEpoch ~/ 86400000;
+  /// Day key for [t], in the same encoding as `wake_calendar_date`
+  /// ([_calendarDayFromMs]), so overnight physiology and strain land on the
+  /// same day as the night they belong to.
+  static int _epochDay(DateTime t) => localEpochDay(t);
+
+  /// The local calendar date of [t] as days since 1970-01-01: the encoding
+  /// of `wake_calendar_date` and of every day key in this class.
+  @visibleForTesting
+  static int localEpochDay(DateTime t) {
+    final local = t.toLocal();
+    return DateTime.utc(
+          local.year,
+          local.month,
+          local.day,
+        ).millisecondsSinceEpoch ~/
+        86400000;
+  }
 
   /// Backfill `_recentOvernight[i]` slots from the canonical event
   /// store. Walks `_recentNights` and, for any slot still missing
@@ -1957,10 +1965,6 @@ class Baselines {
     });
   }
 
-  /// Recover the absolute UTC-days-since-epoch key from a stored
-  /// `wakeCalendarDate`. The encoding is
-  /// `wakeCalendarDate = (ms ÷ 86400000) − _wakeDayAnchor + 20100`
-  /// so the inverse is what this returns. Use everywhere we need to
   /// Write one night's vendor-derived metrics into the personal baselines,
   /// under the night's wake date, from [provider].
   ///
@@ -1969,10 +1973,8 @@ class Baselines {
   /// priority-evict all route here). Ends with one reference refresh so the
   /// next window reads the new values.
   ///
-  /// [wakeDayIndex] is the UTC day of the night's timestamp (see
-  /// [_absDayFromWakeCalendar]). Hosts pass the wake day's local noon as
-  /// that timestamp, which falls on the same UTC date in every zone within
-  /// ±12 h, so its calendar fields are the person's local wake date.
+  /// [wakeDayIndex] is the night's `wake_calendar_date`: the local wake date
+  /// as days since 1970-01-01, so its UTC calendar fields are that date.
   ///
   /// Totals come from an `AggregatedNight` (via `raw.detail`);
   /// `SegmentedNight` and `VendorScoreNight` carry none, so only their
@@ -2075,11 +2077,6 @@ class Baselines {
     if (pushed) Synheart.srmRefreshWearableReference();
   }
 
-  /// match a sleep night against a same-day overnight-physiology
-  /// record (`_overnightByDay` is keyed by absolute days).
-  static int _absDayFromWakeCalendar(int wakeCalendarDate) =>
-      wakeCalendarDate + _wakeDayAnchor - 20100;
-
   /// Drop strain entries older than the chronic window (28 days from
   /// the newest entry).
   static void _trimStrainHistory() {
@@ -2128,6 +2125,7 @@ class Baselines {
         recoveryColdStart: recovery.stage == RecoveryStage.firstDay,
         sleepColdStart: sleep.mode == SleepScoreMode.coldStart,
         baselineMaturity: base?.maturity ?? 0,
+        wakeCalendarDate: day,
       );
       final result = _scoreReadiness(day, input);
       if (result == null) {
@@ -2206,15 +2204,16 @@ class Baselines {
   ///   variant id that produced `latest_sleep`, so the Sleep card's
   ///   source badge and the `tonightAlternates` winner survive too.
   /// - `last_ingest_at_ms`: epoch-ms of the last successful ingest.
-  /// - `daily_upload_ledger`: the last night queued for upload per daily
-  ///   score kind and whether a frame carried it, so a relaunch neither
-  ///   resends nor re-rings nights already sent ([DailyScoreLedger]).
+  /// - `recent_sleep_score_ring_days`: the wake day of each ring entry, so a
+  ///   relaunch that attaches its re-pulled nights again replaces them in
+  ///   the ring instead of counting them twice.
   static String exportRecoveryStateJson() {
     final map = <String, Object?>{
       'recent_recovery_scores': _recentRecoveryScores.toList(growable: false),
       // Persist the nights ring too so `nightsLoggedCount` survives a cold
       // launch independent of the native (subject-scoped) longitudinal store.
       'recent_sleep_score_ring': _readRecentRing(),
+      'recent_sleep_score_ring_days': List<int>.of(_localRingDays),
       'latest_recovery': _latestRecoveryScore == null
           ? null
           : _recoveryToJson(_latestRecoveryScore!),
@@ -2228,7 +2227,6 @@ class Baselines {
       'last_sleep_source': _lastSource,
       'last_sleep_variant': _lastVariantId,
       'last_ingest_at_ms': _lastIngestAt?.millisecondsSinceEpoch,
-      'daily_upload_ledger': _ledger.toJson(),
     };
     return jsonEncode(map);
   }
@@ -2244,8 +2242,6 @@ class Baselines {
     try {
       final raw = jsonDecode(json);
       if (raw is! Map<String, Object?>) return;
-
-      _ledger.loadJson(raw['daily_upload_ledger']);
 
       final scores = raw['recent_recovery_scores'];
       if (scores is List) {
@@ -2267,13 +2263,17 @@ class Baselines {
             .whereType<num>()
             .map((n) => n.toInt())
             .toList();
+        final days = raw['recent_sleep_score_ring_days'];
+        _persistedRecentRingDays = days is List
+            ? days.whereType<num>().map((n) => n.toInt()).toList()
+            : null;
         if (_localRing.isEmpty && _persistedRecentRing!.isNotEmpty) {
           _localRing
             ..clear()
             ..addAll(_persistedRecentRing!);
           _localRingDays
             ..clear()
-            ..addAll(List<int>.filled(_localRing.length, -1));
+            ..addAll(_ringDaysFor(_localRing.length));
         }
       }
 

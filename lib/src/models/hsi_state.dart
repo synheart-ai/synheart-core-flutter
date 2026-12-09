@@ -22,6 +22,10 @@ class HSIAxes {
   final HSIAxisValue? focus;
   final HSIAxisValue? arousal;
   final HSIAxisValue? capacity;
+
+  /// Null on runtime 0.50.0 and later: frames no longer carry the Sleep
+  /// Score. Read it from the attach or compute result, or from
+  /// [Synheart.drainDailySnapshots]. Kept for frames from older producers.
   final HSIAxisValue? sleep;
 
   /// Multimodal stress reading (motion-gated autonomic primary fused with a

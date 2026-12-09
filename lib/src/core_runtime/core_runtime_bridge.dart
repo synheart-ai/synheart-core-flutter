@@ -2930,6 +2930,27 @@ class CoreRuntimeBridge {
     return result;
   }
 
+  /// Whether the runtime can hand over its daily snapshots (runtime 0.51.0).
+  bool get drainDailySnapshotsAvailable => _ffi.drainDailySnapshots != null;
+
+  /// Every daily snapshot the runtime built since the last call, oldest
+  /// first: the HSI documents the upload queue receives for each attached
+  /// sleep, recovery, readiness and closed-day strain score. Empty when there
+  /// is none, the bridge is disposed or the runtime predates the call. A null
+  /// return from the runtime means "none", not a failure.
+  List<Map<String, dynamic>> drainDailySnapshots() {
+    final fn = _ffi.drainDailySnapshots;
+    if (_disposed || fn == null) return const [];
+    final json = _readAndFree(fn(_handle));
+    if (json == null) return const [];
+    final decoded = jsonDecode(json);
+    if (decoded is! List) return const [];
+    return [
+      for (final doc in decoded)
+        if (doc is Map<String, dynamic>) doc,
+    ];
+  }
+
   /// Cloud ingest health: queue depth, consent readiness, evicted and refused
   /// totals, last successful upload, and the background loop's stall reason.
   /// Null when the vendored runtime predates the symbol.
