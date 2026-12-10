@@ -1767,44 +1767,53 @@ class CoreRuntimeBridge {
   }
 
   /// Typed form of [attachSleepScoreJson] — serializes the result
-  /// internally. Returns 0 on success.
-  int attachSleepScore(SleepScoreResult result) {
-    // Round-trip via JSON so we use the same wire format the runtime side
-    // expects. SleepScoreResult fields are symmetric with serde.
-    final json = jsonEncode({
-      'score': result.score,
-      'score_normalized': result.scoreNormalized,
-      'confidence': result.confidence,
-      'path': result.path.wire,
-      'mode': result.mode.wire,
-      'components': {
-        'duration': result.components.duration,
-        'quality': result.components.quality,
-        'continuity': result.components.continuity,
-        'consistency': result.components.consistency,
-        'personalization': result.components.personalization,
-        'vendor_score': result.components.vendorScore,
-        'proxy_hr': result.components.proxyHr,
-      },
-      'adjustments': {
-        'debt_penalty': result.adjustments.debtPenalty,
-        'hr_adjustment': result.adjustments.hrAdjustment,
-      },
-      'effective_weights': {
-        'duration': result.effectiveWeights.duration,
-        'quality': result.effectiveWeights.quality,
-        'continuity': result.effectiveWeights.continuity,
-        'consistency': result.effectiveWeights.consistency,
-        'personalization': result.effectiveWeights.personalization,
-      },
-      'reason': result.reason?.wire,
-      'prior_night_count': result.priorNightCount,
-      'pipeline_version': result.pipelineVersion,
-      'model_id': result.modelId,
-      'constants_hash': result.constantsHash,
-    });
-    return attachSleepScoreJson(json);
-  }
+  /// internally. [wakeCalendarDate] is the night's local wake date in days
+  /// since 1970-01-01; the runtime queues the night for upload under it and
+  /// does not queue a night without one. Returns 0 on success.
+  int attachSleepScore(SleepScoreResult result, {int? wakeCalendarDate}) =>
+      attachSleepScoreJson(
+        sleepScoreAttachJson(result, wakeCalendarDate: wakeCalendarDate),
+      );
+
+  /// The JSON [attachSleepScore] sends: the runtime's `SleepScoreResult`
+  /// wire format, plus `wake_calendar_date` when given.
+  @visibleForTesting
+  static String sleepScoreAttachJson(
+    SleepScoreResult result, {
+    int? wakeCalendarDate,
+  }) => jsonEncode({
+    'score': result.score,
+    'score_normalized': result.scoreNormalized,
+    'confidence': result.confidence,
+    'path': result.path.wire,
+    'mode': result.mode.wire,
+    'components': {
+      'duration': result.components.duration,
+      'quality': result.components.quality,
+      'continuity': result.components.continuity,
+      'consistency': result.components.consistency,
+      'personalization': result.components.personalization,
+      'vendor_score': result.components.vendorScore,
+      'proxy_hr': result.components.proxyHr,
+    },
+    'adjustments': {
+      'debt_penalty': result.adjustments.debtPenalty,
+      'hr_adjustment': result.adjustments.hrAdjustment,
+    },
+    'effective_weights': {
+      'duration': result.effectiveWeights.duration,
+      'quality': result.effectiveWeights.quality,
+      'continuity': result.effectiveWeights.continuity,
+      'consistency': result.effectiveWeights.consistency,
+      'personalization': result.effectiveWeights.personalization,
+    },
+    'reason': result.reason?.wire,
+    'prior_night_count': result.priorNightCount,
+    'pipeline_version': result.pipelineVersion,
+    'model_id': result.modelId,
+    'constants_hash': result.constantsHash,
+    'wake_calendar_date': ?wakeCalendarDate,
+  });
 
   /// Typed form of [lastSleepScoreJson] — returns the live-head
   /// SleepScore as raw JSON (path/mode/components/tier/baseline).

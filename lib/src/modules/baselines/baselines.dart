@@ -1494,7 +1494,7 @@ class Baselines {
   /// once, replaces a queued day's score and never sends a day twice
   /// (0.50.0). Returns the attach status.
   static int _queueSleepScore(int wakeDay, SleepScoreResult result) =>
-      Synheart.attachSleepScore(result);
+      Synheart.attachSleepScore(result, wakeCalendarDate: wakeDay);
 
   /// Compute the Recovery Score for the night ending on [day] and queue it
   /// for upload as that day's snapshot. Computing first keeps the result

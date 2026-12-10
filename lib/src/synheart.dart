@@ -5411,7 +5411,9 @@ class Synheart {
 
   /// Attach a batch [SleepScoreResult] for its night. It feeds the Path-B
   /// 7-night median (each night counted once) and is queued for upload at
-  /// once as a daily snapshot under its `wakeCalendarDate`; no session or
+  /// once as a daily snapshot under [wakeCalendarDate] (the night's local
+  /// wake date, days since 1970-01-01); without it the night is counted but
+  /// not queued for upload. No session or
   /// live frame is needed. Emitted frames no longer carry `sleep_score`, so
   /// keep the score from [computeSleepScore] (or [drainDailySnapshots]) to
   /// show it. Attaching the same night again replaces the queued score until
@@ -5424,8 +5426,15 @@ class Synheart {
   /// Returns 0 on success; -1 when the SDK is not initialized or the runtime
   /// could build no pipeline (`INVALID_STATE`); -2 when the result is not a
   /// sleep result the runtime accepts.
-  static int attachSleepScore(SleepScoreResult result) {
-    return _coreRuntime?.attachSleepScore(result) ?? -1;
+  static int attachSleepScore(
+    SleepScoreResult result, {
+    int? wakeCalendarDate,
+  }) {
+    return _coreRuntime?.attachSleepScore(
+          result,
+          wakeCalendarDate: wakeCalendarDate,
+        ) ??
+        -1;
   }
 
   /// Whether the runtime can hand over its daily snapshots
