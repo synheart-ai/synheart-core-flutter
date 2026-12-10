@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.1] - 2026-12-10
+
 ### Fixed
 - Sleep scores are uploaded again. The sleep attach now sends the wake day
   (`wake_calendar_date`) with each night; without it the runtime counted the
