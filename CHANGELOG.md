@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Sleep scores are uploaded again. The sleep attach now sends the wake day
+  (`wake_calendar_date`) with each night; without it the runtime counted the
+  night but never queued it, so no sleep score left the device since 0.27.0.
+  Recovery and readiness were not affected.
+
+### Added
+- `Synheart.attachSleepScore` takes an optional `wakeCalendarDate` (days since
+  1970-01-01, local). Pass it when attaching a night yourself; without it the
+  night is counted but not uploaded.
+
 ## [0.27.0] - 2026-12-08
 
 Requires core-runtime 0.50.0 or later; written against 0.51.0. Install it with
