@@ -10,6 +10,7 @@ import '../../models/recovery_score.dart';
 import '../../models/sleep_questionnaire.dart';
 import '../../models/sleep_score.dart';
 import '../../resilience/synheart_resilience.dart' show HrvSample, SleepWindow;
+import '../wear/ramen_record.dart';
 import '../../models/daily_metric.dart';
 import '../../synheart.dart';
 import 'baselines_snapshot.dart';
@@ -655,6 +656,29 @@ class Baselines {
     return Map<String, SleepScoreResult>.unmodifiable(
       _scoresByNight[sortedNights.first] ?? const {},
     );
+  }
+
+  /// The [ingestVendorSleep] payload for a sleep event from the realtime
+  /// stream.
+  ///
+  /// [ingestVendorSleep] reads the bare vendor record under
+  /// `<provider>_data`, so a stream envelope is unwrapped first
+  /// ([ramenRecord]); a bare record passes through.
+  /// The timestamp is the record's own end (the wake time), so the night is
+  /// filed under its wake date rather than the day the event arrived; [now]
+  /// is the fallback when the record carries no end.
+  static Map<String, dynamic> streamSleepPayload({
+    required String provider,
+    required Map<String, dynamic> payload,
+    DateTime? now,
+  }) {
+    final record = ramenRecord(payload);
+    final end = record['end'] ?? record['endTime'] ?? record['end_time'];
+    final wake = end is String ? DateTime.tryParse(end) : null;
+    return <String, dynamic>{
+      '${provider}_data': record,
+      'timestamp': (wake ?? now ?? DateTime.now()).toUtc().toIso8601String(),
+    };
   }
 
   /// Ingest a vendor sleep event payload, run the batch scorer, and

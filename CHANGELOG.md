@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Vendor events from the realtime stream are read from inside their envelope.
+  The stream wraps each vendor record as `{"data": {…}, "webhook": {…}}`, and
+  both the canonical event mapping and sleep scoring read the wrapper itself:
+  stored events had no record id, no start or end, and empty metrics, and every
+  streamed sleep was dropped as "no scorable sleep data". The record is now
+  unwrapped once (`ramenRecord`) before either sees it.
+- A streamed night is filed under its own wake date (the record's `end`), not
+  the day the event arrived.
+
 ## [0.27.1] - 2026-12-10
 
 ### Fixed
