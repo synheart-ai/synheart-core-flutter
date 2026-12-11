@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.2] - 2026-12-11
+
 ### Fixed
 - Vendor events from the realtime stream are read from inside their envelope.
   The stream wraps each vendor record as `{"data": {…}, "webhook": {…}}`, and
