@@ -3326,7 +3326,12 @@ class CoreRuntimeBridge {
   /// Start the RAMEN streaming connection.
   ///
   /// [config] must include: `host`, `port`, `app_id`, `device_id`, `user_id`.
-  /// Optional: `api_key`, `use_tls`, `providers`, `event_types`.
+  /// Optional: `use_tls`, `providers`, `event_types`.
+  ///
+  /// On a device the stream authenticates with the registered device key, so
+  /// start it only after device registration. Leave out `api_key`: with one
+  /// set the runtime signs with the key instead, which needs a
+  /// `signing_secret`, and the server refuses an unsigned key.
   int startStream(Map<String, dynamic> config) {
     final json = jsonEncode(config);
     return _withCString(json, (p) {
