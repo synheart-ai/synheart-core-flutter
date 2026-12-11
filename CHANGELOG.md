@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A streamed night is filed under its own wake date (the record's `end`), not
   the day the event arrived.
 
+### Changed
+- `startEventStream` / `startVendorSync` authenticate with the registered
+  device key and no longer document `api_key`. Without an `api_key` the
+  runtime signs every Subscribe/Replay with the device key; with one it signs
+  with the key instead, which needs a `signing_secret`, and the server refuses
+  an unsigned key. Passing `api_key` now logs a warning.
+- The stream does not start until the device is registered (and not revoked):
+  started earlier it has no credential and every reconnect fails. It logs why
+  and returns; start it again once registration succeeds.
+
 ## [0.27.1] - 2026-12-10
 
 ### Fixed
