@@ -23,6 +23,7 @@ import 'modules/consent/hsm_schema_consent.dart';
 import 'modules/consent/consent_module.dart';
 import 'modules/interfaces/capability_provider.dart';
 import 'modules/interfaces/consent_provider.dart';
+import 'modules/wear/ramen_record.dart';
 import 'modules/wear/wear_module.dart';
 import 'models/accel_placement.dart';
 import 'models/behavior_event_input.dart';
@@ -5658,7 +5659,16 @@ class Synheart {
   /// want vendor data auto-routed through [processVendorEvent].
   ///
   /// [config] must include `host`, `port`, `app_id`, `device_id`, `user_id`.
-  /// Optional: `api_key`, `use_tls`, `providers`, `event_types`.
+  /// Optional: `use_tls`, `providers`, `event_types`.
+  ///
+  /// Authentication: the stream is signed with the registered device key, so
+  /// the device must be registered (and not revoked) first. Started earlier,
+  /// the stream has no credential and every reconnect fails, so this returns
+  /// without starting and logs why; call it again once registration succeeds.
+  /// `app_id` must be the app the device registered under. Do not pass
+  /// `api_key`: with one set the runtime signs with the key instead, which
+  /// needs a `signing_secret` a device should not hold, and the server
+  /// refuses an unsigned key.
   ///
   /// Connection-level consent: requires `CloudUpload` only — the umbrella
   /// "we connect to your cloud" consent. Per-event-type consent is
@@ -5668,6 +5678,20 @@ class Synheart {
     final bridge = _coreRuntime;
     if (bridge == null) {
       SynheartLogger.stream('Cannot start: runtime not initialized');
+      return;
+    }
+
+    final apiKey = config['api_key']?.toString() ?? '';
+    if (apiKey.isNotEmpty) {
+      SynheartLogger.stream(
+        'api_key is set: the stream will sign with the key and needs a '
+        'signing_secret; leave api_key out to use the registered device key',
+      );
+    } else if (!_streamDeviceRegistered()) {
+      SynheartLogger.stream(
+        'Cannot start: the device is not registered (or is revoked), so the '
+        'stream has no credential; start it again after registration',
+      );
       return;
     }
 
@@ -5747,22 +5771,25 @@ class Synheart {
         // (e.g. data deletion updates) get the raw event on
         // [rawRamenEvents] without auto-routing into the vendor pipeline.
         if (_vendorAutoRouteEnabled) {
+          // The vendor record, out of the stream envelope: the canonical
+          // mapping reads its id, start/end and score fields directly.
+          final record = ramenRecord(payload);
           processVendorEvent(
             provider: provider,
             eventType: eventType,
-            payload: payload,
+            payload: record,
             eventId: eventId,
             seq: seq,
           );
 
           // Mirror sleep events into Baselines.ingestVendorSleep — same fan-out
-          // the backfill path performs. Baselines looks for the raw vendor
-          // record under `<provider>_data`, so wrap it accordingly.
+          // the backfill path performs. The stream envelope is unwrapped to
+          // the bare vendor record, dated by its own wake time.
           if (eventType.contains('sleep')) {
-            final wrapped = <String, dynamic>{
-              '${provider}_data': payload,
-              'timestamp': DateTime.now().toUtc().toIso8601String(),
-            };
+            final wrapped = Baselines.streamSleepPayload(
+              provider: provider,
+              payload: record,
+            );
             // ignore: discarded_futures — fire-and-forget, matches backfill
             Baselines.ingestVendorSleep(provider: provider, payload: wrapped);
           }
@@ -5777,6 +5804,15 @@ class Synheart {
 
   /// Stop the RAMEN streaming connection. Clears the vendor auto-route
   /// flag as a side effect — call [startVendorSync] again to re-enable.
+  /// Whether the device is registered and not revoked, the precondition for
+  /// a device-signed stream.
+  static bool _streamDeviceRegistered() {
+    final snapshot = syncReadinessSnapshot();
+    return snapshot != null &&
+        snapshot['device_registered'] == true &&
+        snapshot['device_revoked'] != true;
+  }
+
   static void stopEventStream() {
     SynheartLogger.stream('Stopping RAMEN');
     _coreRuntime?.stopStream();
