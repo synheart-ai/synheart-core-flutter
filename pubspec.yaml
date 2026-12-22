@@ -29,14 +29,16 @@ dependencies:
   synheart_wear: ^0.7.0
   synheart_session: ^0.3.0
   synheart_behavior: ^0.4.1
-  synheart_auth: ^0.1.12
+  # 0.1.14 adds the key agreement that sharing HSI across a sync space needs.
+  synheart_auth: ^0.1.14
 
   # FFI for the Synheart Runtime native library
   ffi: ^2.1.0
 
   # Syni client — Flutter SDK for on-device LLM inference (pub.dev). 0.4 has
   # no Dart API change; its break is where the iOS runtime is read from.
-  syni: ^0.6.0
+  # 0.7.0 adds per-model folders (no Dart API change for this package).
+  syni: '>=0.6.0 <0.8.0'
 
   # Core dependencies
   rxdart: ^0.28.0
