@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.3] - 2026-12-22
+
+### Fixed
+
+- `synheart_auth` is now `^0.1.14`. Sharing HSI across a sync space (0.25.0)
+  needs its key agreement, but the old `^0.1.12` let an app resolve 0.1.12 or
+  0.1.13, where `Synheart.spaceSharingSupported` is quietly `false`.
+
+### Changed
+
+- `syni` is now `>=0.6.0 <0.8.0`, so apps can use syni 0.7 (per-model folders
+  and the Syni 1 model spec). No API change here.
+
 ## [0.27.2] - 2026-12-11
 
 ### Fixed
