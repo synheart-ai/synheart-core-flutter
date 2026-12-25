@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-25
+
+### Added
+
+- `CloudConfig.dataHostUrl`: an optional origin for data calls when a
+  project's data lives in another region. Uploads (HSI, lab sessions, lab
+  metadata) and HSI window reads go there; device registration, consent and
+  platform calls stay on the main API origin. It reaches the runtime as
+  `enterprise.cloud_url`, with trailing slashes trimmed. Leave it null for a
+  single-region project: the runtime config is then unchanged.
+
+### Changed
+
+- Analysis skips `build/`, `android/` and `ios/`.
+
 ## [0.27.3] - 2026-12-22
 
 ### Fixed
