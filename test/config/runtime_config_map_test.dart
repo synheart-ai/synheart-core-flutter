@@ -199,4 +199,38 @@ void main() {
       expect(map['strict_channel_consent'], isTrue);
     });
   });
+
+  group('regional data host', () {
+    SynheartConfig regional(String? dataHost) => SynheartConfig(
+      appId: 'com.example.app',
+      subjectId: 'usr_abc',
+      sync: const SyncConfig(baseUrl: 'https://api.synheart.ai'),
+      cloudConfig: CloudConfig(
+        subjectId: 'usr_abc',
+        instanceId: 'inst_1',
+        orgId: 'org_123',
+        dataHostUrl: dataHost,
+      ),
+    );
+
+    test('sends data calls to the regional host, the rest to the main one', () {
+      final map = buildRuntimeConfigMap(regional('https://data.example.com/'));
+
+      expect(map['enterprise'], {'cloud_url': 'https://data.example.com'});
+      // Device auth, consent and platform calls resolve from api_base_url.
+      expect(map['api_base_url'], 'https://api.synheart.ai');
+    });
+
+    test('is omitted when unset or blank', () {
+      expect(
+        buildRuntimeConfigMap(regional(null)),
+        isNot(contains('enterprise')),
+      );
+      expect(
+        buildRuntimeConfigMap(regional('  ')),
+        isNot(contains('enterprise')),
+      );
+      expect(buildRuntimeConfigMap(localOnly()), isNot(contains('enterprise')));
+    });
+  });
 }

@@ -538,6 +538,18 @@ class CloudConfig {
   /// Organization ID (optional) - for metadata.org_id
   final String? orgId;
 
+  /// Origin for data calls when the project's data lives in another region,
+  /// e.g. `https://data.example.com`.
+  ///
+  /// Uploads (HSI, lab sessions, lab metadata) and HSI window reads go here.
+  /// Device registration, consent and platform calls stay on the main API
+  /// origin (`SyncConfig.baseUrl`): regional hosts do not serve them.
+  ///
+  /// Leave null for a project whose data lives on the main origin; every call
+  /// then goes there, as before. Sent to the runtime as
+  /// `enterprise.cloud_url`.
+  final String? dataHostUrl;
+
   /// Max upload queue size (default: 100)
   final int maxQueueSize;
 
@@ -564,6 +576,7 @@ class CloudConfig {
     )
     this.apiKey,
     this.orgId,
+    this.dataHostUrl,
     this.baseUrl = ApiEndpoints.defaultCloudBaseUrl,
     this.subjectType = 'pseudonymous_user',
     this.maxQueueSize = 100,
