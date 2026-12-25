@@ -7,6 +7,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.27.3] - 2026-12-22
+
+### Fixed
+
+- `synheart_auth` is now `^0.1.14`. Sharing HSI across a sync space (0.25.0)
+  needs its key agreement, but the old `^0.1.12` let an app resolve 0.1.12 or
+  0.1.13, where `Synheart.spaceSharingSupported` is quietly `false`.
+
+### Changed
+
+- `syni` is now `>=0.6.0 <0.8.0`, so apps can use syni 0.7 (per-model folders
+  and the Syni 1 model spec). No API change here.
+
+## [0.27.2] - 2026-12-11
+
+### Fixed
+- Vendor events from the realtime stream are read from inside their envelope.
+  The stream wraps each vendor record as `{"data": {…}, "webhook": {…}}`, and
+  both the canonical event mapping and sleep scoring read the wrapper itself:
+  stored events had no record id, no start or end, and empty metrics, and every
+  streamed sleep was dropped as "no scorable sleep data". The record is now
+  unwrapped once (`ramenRecord`) before either sees it.
+- A streamed night is filed under its own wake date (the record's `end`), not
+  the day the event arrived.
+
+### Changed
+- `startEventStream` / `startVendorSync` authenticate with the registered
+  device key and no longer document `api_key`. Without an `api_key` the
+  runtime signs every Subscribe/Replay with the device key; with one it signs
+  with the key instead, which needs a `signing_secret`, and the server refuses
+  an unsigned key. Passing `api_key` now logs a warning.
+- The stream does not start until the device is registered (and not revoked):
+  started earlier it has no credential and every reconnect fails. It logs why
+  and returns; start it again once registration succeeds.
+
+## [0.27.1] - 2026-12-10
+
+### Fixed
+- Sleep scores are uploaded again. The sleep attach now sends the wake day
+  (`wake_calendar_date`) with each night; without it the runtime counted the
+  night but never queued it, so no sleep score left the device since 0.27.0.
+  Recovery and readiness were not affected.
+
+### Added
+- `Synheart.attachSleepScore` takes an optional `wakeCalendarDate` (days since
+  1970-01-01, local). Pass it when attaching a night yourself; without it the
+  night is counted but not uploaded.
+
 ## [0.27.0] - 2026-12-08
 
 Requires core-runtime 0.50.0 or later; written against 0.51.0. Install it with
