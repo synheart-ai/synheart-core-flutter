@@ -33,6 +33,18 @@ String _resolveApiBaseUrl(SynheartConfig config) =>
 bool apiBaseUrlConfigured(SynheartConfig config) =>
     _resolveApiBaseUrl(config).isNotEmpty;
 
+/// The runtime's per-service origin overrides, or null when there are none.
+///
+/// Only the regional data origin is set here: `cloud_url`, without a trailing
+/// slash.
+Map<String, String>? _enterpriseOverrides(SynheartConfig config) {
+  final url = config.cloudConfig?.dataHostUrl?.trim().replaceAll(
+    RegExp(r'/+$'),
+    '',
+  );
+  return (url == null || url.isEmpty) ? null : {'cloud_url': url};
+}
+
 Map<String, dynamic> buildRuntimeConfigMap(
   SynheartConfig config, {
   String? dataDir,
@@ -80,6 +92,11 @@ Map<String, dynamic> buildRuntimeConfigMap(
           config.deviceAuthConfig?.allowUnattestedDevRegistration ?? false,
     },
     'sync': {'enabled': config.sync.enabled, 'base_url': config.sync.baseUrl},
+    // Data calls for a project whose data lives in another region. The runtime
+    // sends ingest and HSI reads to `enterprise.cloud_url` and keeps device
+    // auth, consent and platform calls on `api_base_url`. Omitted when unset,
+    // so a single-region app sends exactly what it sent before.
+    'enterprise': ?_enterpriseOverrides(config),
     'privacy': {'allow_research': config.privacy.allowResearch},
     if (config.windowMs != null && config.windowMs! > 0)
       'window_ms': config.windowMs,
