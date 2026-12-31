@@ -28,7 +28,7 @@ dependencies:
   # future breaking major.
   synheart_wear: ^0.7.0
   synheart_session: ^0.3.0
-  synheart_behavior: ^0.4.1
+  synheart_behavior: ^0.5.0
   # 0.1.14 adds the key agreement that sharing HSI across a sync space needs.
   synheart_auth: ^0.1.14
 

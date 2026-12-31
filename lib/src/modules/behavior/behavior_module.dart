@@ -457,6 +457,9 @@ class BehaviorModule extends BaseSynheartModule
               enableAttentionSignals: true,
               enableMotionLite: _enableMotionLite,
               emitRawMotionSamples: _emitRawMotionSamples,
+              // iOS reports notifications only through the delegate. This one
+              // forwards every callback to the app's own and restores it.
+              installNotificationDelegate: true,
             ),
           );
           SynheartLogger.log(
