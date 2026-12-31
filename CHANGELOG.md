@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-31
+
+### Fixed
+
+- **iOS: the app keeps receiving its own notification taps.** Collecting
+  behavior replaced the app's notification delegate without forwarding, so the
+  app and its plugins stopped getting taps. Every callback is now forwarded,
+  and the delegate is restored when collection stops.
+
+### Changed
+
+- **Requires `synheart_behavior` 0.5.0.** On iOS it no longer asks for
+  notification permission when collection starts. Ask in your app, or call
+  `Synheart.openNotificationListenerSettings()`. Notification events are still
+  collected.
+
 ## [0.28.0] - 2026-12-25
 
 ### Added

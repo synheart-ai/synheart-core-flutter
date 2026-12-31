@@ -656,17 +656,17 @@ packages:
     dependency: transitive
     description:
       name: synheart_behavior
-      sha256: "7e49823013bbd71ffc51ea20fbfd1996a327c7fdf78cb023695f924bbc7a19ca"
+      sha256: "8a6786acfcab577dac4f81de17e97a0c0e8e7f20e6daaaf6e48e1c33a0c97c02"
       url: "https://pub.dev"
     source: hosted
-    version: "0.4.1"
+    version: "0.5.0"
   synheart_core:
     dependency: "direct main"
     description:
       path: ".."
       relative: true
     source: path
-    version: "0.28.0"
+    version: "0.28.1"
   synheart_session:
     dependency: transitive
     description:

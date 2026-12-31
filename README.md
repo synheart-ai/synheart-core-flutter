@@ -106,7 +106,7 @@ Or declare the current package line explicitly:
 
 ```yaml
 dependencies:
-  synheart_core: ^0.28.0
+  synheart_core: ^0.28.1
 ```
 
 Then install the native runtimes. The package alone loads no runtime and
@@ -1003,6 +1003,13 @@ if (!enabled) {
   await Synheart.openNotificationListenerSettings();
 }
 ```
+
+On iOS, the SDK observes the app's own notifications as the
+`UNUserNotificationCenter` delegate while it collects behavior. It forwards
+every callback to the delegate it replaced and restores it when it stops, so
+your app and its plugins keep receiving taps. It never asks for notification
+permission by itself: ask in your app, or call
+`Synheart.openNotificationListenerSettings()`, which shows the iOS prompt.
 
 ### Watch sessions
 
