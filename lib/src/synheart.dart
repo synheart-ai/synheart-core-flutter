@@ -3542,11 +3542,15 @@ class Synheart {
   /// Takes no input: the engine accumulated the inputs itself over the day.
   static String? attachStrainScore() => _coreRuntime?.attachStrainScoreJson();
 
-  /// Score the local day the engine closed last and attach it to the next
-  /// HSI frame: `{local_date, start_ms, end_ms, strain}`. Call once a day
-  /// after local midnight, once that day's vendor dailies (steps) are pushed
-  /// with [srmPushWearableDaily]. Null before any day has closed or when the
-  /// closed day has nothing to score.
+  /// Score the local day the engine closed last and queue it for upload at
+  /// once, as a daily snapshot under that day. Returns
+  /// `{local_date, start_ms, end_ms, strain}`. Call once a day after local
+  /// midnight, once that day's vendor dailies (steps) are pushed with
+  /// [srmPushWearableDaily]. Null before any day has closed or when the closed
+  /// day has nothing to score.
+  ///
+  /// Emitted frames do not carry it: read the score from this result or from
+  /// [drainDailySnapshots].
   static String? attachClosedDayStrain() =>
       _coreRuntime?.attachClosedDayStrainJson();
 
@@ -5403,8 +5407,8 @@ class Synheart {
   /// Compute a batch [SleepScoreResult] from a [SleepScoreInput].
   ///
   /// Stateless: runs purely through the engine pipeline and does not
-  /// persist. Use [attachSleepScore] to ride the next HSI with the
-  /// returned result. Returns `null` if the runtime is not initialized
+  /// persist. Use [attachSleepScore] to queue the returned result for
+  /// upload. Returns `null` if the runtime is not initialized
   /// or the engine rejected the input.
   static SleepScoreResult? computeSleepScore(SleepScoreInput input) {
     return _coreRuntime?.computeSleepScore(input);
