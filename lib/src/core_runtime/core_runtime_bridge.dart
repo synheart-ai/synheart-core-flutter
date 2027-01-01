@@ -1393,9 +1393,10 @@ class CoreRuntimeBridge {
     return _readOrNote(fn(_handle));
   }
 
-  /// Score the local day the engine closed last and queue it onto the next
-  /// frame: `{local_date, start_ms, end_ms, strain}`. Call once a day after
-  /// local midnight, once that day's vendor dailies (steps, active minutes)
+  /// Score the local day the engine closed last and queue it for upload as its
+  /// own daily snapshot, not on a frame. Returns
+  /// `{local_date, start_ms, end_ms, strain}`. Call once a day after local
+  /// midnight, once that day's vendor dailies (steps, active minutes)
   /// are pushed. Null before any day has closed, when the closed day has
   /// nothing to score, or when the call is absent.
   String? attachClosedDayStrainJson() {
@@ -1664,17 +1665,16 @@ class CoreRuntimeBridge {
     });
   }
 
-  /// Whether the runtime can queue a Recovery Score onto the next HSI.
+  /// Whether the runtime can queue a Recovery Score for upload.
   bool get attachRecoveryScoreJsonAvailable =>
       _ffi.attachRecoveryScoreJson != null;
 
-  /// Whether the runtime can queue a Readiness Score onto the next HSI.
+  /// Whether the runtime can queue a Readiness Score for upload.
   bool get attachReadinessScoreJsonAvailable =>
       _ffi.attachReadinessScoreJson != null;
 
-  /// Compute a daily Recovery Score from [inputJson] and queue it to ride the
-  /// next emitted HSI as the `recovery` reading, which is how it reaches the
-  /// cloud. Returns the `RecoveryScoreResult` JSON, the same value
+  /// Compute a daily Recovery Score from [inputJson] and queue it for upload
+  /// as its own daily snapshot, which is how it reaches the cloud. Returns the `RecoveryScoreResult` JSON, the same value
   /// [recoveryScoreComputeJson] returns.
   ///
   /// Null when the runtime lacks the symbol (check
@@ -1690,8 +1690,8 @@ class CoreRuntimeBridge {
     return _withCString(inputJson, (p) => _readOrNote(fn(_handle, p)));
   }
 
-  /// Compute a daily Readiness Score from [inputJson] and queue it to ride
-  /// the next emitted HSI as the `readiness` reading. Returns the
+  /// Compute a daily Readiness Score from [inputJson] and queue it for upload
+  /// as its own daily snapshot. Returns the
   /// `ReadinessScoreResult` JSON, or null when the runtime lacks the symbol
   /// (check [attachReadinessScoreJsonAvailable]) or the input does not parse.
   String? attachReadinessScoreJson(String inputJson) {
@@ -1700,7 +1700,7 @@ class CoreRuntimeBridge {
     return _withCString(inputJson, (p) => _readOrNote(fn(_handle, p)));
   }
 
-  /// Queue a batch `SleepScoreResult` JSON to ride the next HSI and
+  /// Queue a batch `SleepScoreResult` JSON for upload as a daily snapshot and
   /// feed the Path-B rolling median. Returns `0` on success.
   int attachSleepScoreJson(String resultJson) {
     return _withCString(resultJson, (p) {

@@ -682,8 +682,8 @@ class Baselines {
   }
 
   /// Ingest a vendor sleep event payload, run the batch scorer, and
-  /// attach the result so the next HSI window carries the
-  /// `sleep_score` axis and the Path-B 7-night ring is updated.
+  /// attach the result, which queues it for upload as a daily snapshot and
+  /// updates the Path-B 7-night ring.
   ///
   /// `provider` — vendor id (`"whoop"`, `"garmin"`, etc.).
   ///
