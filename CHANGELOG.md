@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.28.2] - 2027-01-01
+
+Documentation only; no code changed.
+
+### Fixed
+
+- The comments on the sleep, recovery, readiness and closed-day strain attaches
+  said the score goes on the next frame. Since 0.27.0 each is uploaded as its
+  own daily snapshot; read it from the result or `drainDailySnapshots()`.
+
 ## [0.28.1] - 2026-12-31
 
 ### Fixed
