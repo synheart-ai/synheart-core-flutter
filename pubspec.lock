@@ -729,10 +729,10 @@ packages:
     dependency: "direct main"
     description:
       name: synheart_wear
-      sha256: e42365a318c3e2d9fe73df1b96cf8c9867f85ab151ef4cf48485a945cab3da10
+      sha256: "4d24fa3de7f2951ab4a6b492a051ce06b5e5117446e9e3344917f759a9da0370"
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.1"
+    version: "0.7.4"
   syni:
     dependency: "direct main"
     description:
